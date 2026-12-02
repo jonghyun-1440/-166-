@@ -447,6 +447,15 @@
   .cohort-chip { border: 1px solid rgba(169,136,79,.5); background: #FBF6EA; color: #8A6A17; border-radius: 99px; padding: 4px 11px;
     font-size: 12.5px; font-weight: 800; margin-left: 8px; display: none; }
   .cohort-chip.show { display: inline-block; }
+  .ig-steps { margin: 4px 0 6px; padding: 0; list-style: none; counter-reset: st; }
+  .ig-steps li { position: relative; padding: 9px 0 9px 38px; font-size: 15px; line-height: 1.55; color: var(--deep);
+    border-bottom: 1px solid var(--rule-soft); counter-increment: st; }
+  .ig-steps li:last-child { border-bottom: 0; }
+  .ig-steps li::before { content: counter(st); position: absolute; left: 0; top: 9px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--navy-2); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .ig-steps b { color: var(--navy-2); }
+  .ig-note { font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0 4px; line-height: 1.55; }
+  .ig-open { width: 100%; margin: 6px 0 4px; }
   .rep-toggle { padding: 7px 14px 7px 11px; font-size: 14px; }
   .rep-toggle b { font-weight: 700; color: var(--deep); }
   .rep-toggle:has(input:checked) { background: #FBF6E8; border-color: rgba(217,166,46,.6); }
@@ -616,6 +625,15 @@
       <button class="btn" id="fCancel">취소</button>
       <button class="btn primary" id="fSave">저장</button>
     </div>
+  </div>
+</div>
+
+<!-- 앱 설치 안내 -->
+<div class="modal-bg" id="installModalBg" style="z-index:110">
+  <div class="modal" style="max-width: 420px">
+    <h3>휴대폰에 앱으로 설치</h3>
+    <div id="installGuide"></div>
+    <div class="btns"><button class="btn" id="installClose" style="flex:1">닫기</button></div>
   </div>
 </div>
 
@@ -924,7 +942,7 @@
   }
   async function showGate(msg) {
     closeEntryModal(); closeTeamModal(); closeCal();
-    ['nameModalBg', 'xlModalBg', 'cohortModalBg'].forEach(function (id) { el(id).classList.remove('open'); });
+    ['nameModalBg', 'xlModalBg', 'cohortModalBg', 'installModalBg'].forEach(function (id) { el(id).classList.remove('open'); });
     el('gate').classList.add('open');
     applyCohortUI();
     gate = { step: 'region', region: null, cohort: null, buf: '', first: null, num: '', msg: msg || '', msgOk: !!msg };
@@ -1005,6 +1023,9 @@
           '<input class="g-input" id="gNewPin" type="password" inputmode="numeric" maxlength="4" placeholder="이 기수의 새 비밀번호 4자리" autocomplete="off" />' +
           '<div class="g-msg" id="gMsg"></div><button class="g-primary" id="gReset">비밀번호 재설정</button>';
       }
+    }
+    if ((gate.step === 'region' || gate.step === 'list') && env.phone && !isStandalone()) {
+      h += '<button class="g-link" data-act="install">휴대폰에 앱으로 설치하기</button>';
     }
     c.innerHTML = h;
     var num = el('gNum');
@@ -1109,6 +1130,7 @@
     else if (act === 'new') gateGo('new', { num: '' });
     else if (act === 'clear') { gate.buf = ''; gateKey('del'); }
     else if (act === 'forgot') gateGo('forgot');
+    else if (act === 'install') el('installBtn').click();
     else if (t.id === 'gNext') gateNewNext();
     else if (t.id === 'gReset') {
       var np = el('gNewPin').value.replace(/\D/g, '');
@@ -2657,6 +2679,7 @@
       closeCal();
       closeTeamModal();
       el('cohortModalBg').classList.remove('open');
+      el('installModalBg').classList.remove('open');
     }
   });
 
@@ -3308,32 +3331,98 @@
       navigator.serviceWorker.register('/sw.js').catch(function () {});
     });
   }
+  // 휴대폰이면 항상 「앱 설치」를 보여 준다 — 카톡 등 앱 안의 브라우저나, 설치 창을 한 번 닫은
+  // 안드로이드는 브라우저가 설치 신호를 주지 않아 버튼이 숨어 버리기 때문 (2026-12-02)
+  var UA = navigator.userAgent;
+  var env = {
+    ios: /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    android: /Android/i.test(UA),
+    kakao: /KAKAOTALK/i.test(UA),
+    inApp: /KAKAOTALK|NAVER\(inapp|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|BAND\/|everytimeApp|; wv\)/i.test(UA),
+    samsung: /SamsungBrowser/i.test(UA),
+    iosChrome: /CriOS|EdgiOS|FxiOS/i.test(UA)
+  };
+  env.phone = env.ios || env.android;
   var installPrompt = null;
+  function syncInstallBtn() {
+    el('installBtn').style.display = !isStandalone() && (env.phone || installPrompt) ? '' : 'none';
+  }
   window.addEventListener('beforeinstallprompt', function (ev) {
     ev.preventDefault();
     installPrompt = ev;
-    if (!isStandalone()) el('installBtn').style.display = '';
+    syncInstallBtn();
   });
   window.addEventListener('appinstalled', function () {
     installPrompt = null; el('installBtn').style.display = 'none';
+    el('installModalBg').classList.remove('open');
   });
+  // 다른 브라우저로 열 주소 — 기수에 들어와 있으면 그 기수의 비밀번호 화면으로 바로 가게
+  function externalUrl() {
+    return location.origin + '/' + (state.auth ? '?c=' + encodeURIComponent(state.auth.id) : '');
+  }
+  function openExternal() {
+    var url = externalUrl();
+    if (env.android) {
+      location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    } else if (env.kakao) {
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+    }
+  }
+  function installGuideHtml() {
+    var h = '';
+    if (env.inApp) {
+      var where = env.kakao ? '카카오톡' : '지금 앱';
+      var browser = env.ios ? 'Safari' : 'Chrome';
+      h += '<div class="ig-note">' + where + ' 안에서 열린 화면에서는 설치가 되지 않습니다. ' +
+        '<b>' + browser + '</b>로 열어서 설치해 주세요.</div>';
+      if (env.android || env.kakao) {
+        h += '<button class="btn primary ig-open" id="igOpen">' + browser + '로 열기</button>';
+      }
+      h += '<ol class="ig-steps">' +
+        (env.android || env.kakao ? '<li>위 <b>「' + browser + '로 열기」</b>를 누릅니다 (안 되면 화면의 <b>⋮</b> 또는 <b>공유</b> → <b>「다른 브라우저로 열기」</b>)</li>'
+          : '<li>화면의 <b>⋯</b> 또는 <b>공유</b> 메뉴 → <b>「다른 브라우저로 열기」</b> (또는 「' + browser + '로 열기」)</li>') +
+        '<li>' + browser + '에서 열리면 <b>「앱 설치」</b>를 한 번 더 누르고 안내대로 하면 됩니다</li></ol>';
+      if (state.auth) h += '<div class="ig-note">새로 연 화면에서는 기수 비밀번호를 한 번 더 누르면 됩니다.</div>';
+      return h;
+    }
+    if (env.ios) {
+      if (env.iosChrome) {
+        return '<ol class="ig-steps"><li>주소창 오른쪽의 <b>공유</b> 버튼(□↑)을 누릅니다</li>' +
+          '<li>목록에서 <b>「홈 화면에 추가」</b>를 누릅니다</li><li>오른쪽 위 <b>「추가」</b>를 누르면 끝</li></ol>' +
+          '<div class="ig-note">목록에 「홈 화면에 추가」가 없으면 <b>Safari</b>로 이 주소를 열어 같은 방법으로 추가해 주세요.</div>';
+      }
+      return '<ol class="ig-steps"><li>화면 아래(또는 주소창 옆)의 <b>공유</b> 버튼(□↑)을 누릅니다</li>' +
+        '<li>목록을 위로 올려 <b>「홈 화면에 추가」</b>를 누릅니다</li><li>오른쪽 위 <b>「추가」</b>를 누르면 끝</li></ol>' +
+        '<div class="ig-note">홈 화면에 생긴 <b>「팀일정」</b> 아이콘으로 열면 앱처럼 전체 화면으로 열립니다.</div>';
+    }
+    if (env.samsung) {
+      return '<ol class="ig-steps"><li>화면 아래 <b>≡</b>(메뉴)를 누릅니다</li>' +
+        '<li><b>「현재 페이지 추가」</b> → <b>「홈 화면」</b>을 누릅니다</li><li><b>「추가」</b>를 누르면 끝</li></ol>';
+    }
+    if (env.android) {
+      return '<ol class="ig-steps"><li>오른쪽 위 <b>⋮</b>(점 세 개)를 누릅니다</li>' +
+        '<li><b>「앱 설치」</b> 또는 <b>「홈 화면에 추가」</b>를 누릅니다</li><li><b>「설치」</b>(또는 「추가」)를 누르면 끝</li></ol>' +
+        '<div class="ig-note">메뉴에 둘 다 없으면 <b>Chrome</b> 앱으로 이 주소를 열어 주세요.</div>';
+    }
+    return '<ol class="ig-steps"><li>주소창 오른쪽의 <b>설치</b> 아이콘(모니터와 ↓ 모양)을 누릅니다</li>' +
+      '<li><b>「설치」</b>를 누르면 바탕화면·작업 표시줄에서 앱처럼 열 수 있습니다</li></ol>';
+  }
   el('installBtn').addEventListener('click', async function () {
-    if (installPrompt) {
+    if (installPrompt) { // 브라우저가 바로 설치 창을 띄워 줄 수 있는 경우
       installPrompt.prompt();
-      await installPrompt.userChoice;
+      var choice = await installPrompt.userChoice;
       installPrompt = null;
-      el('installBtn').style.display = 'none';
+      if (choice && choice.outcome === 'accepted') el('installBtn').style.display = 'none';
       return;
     }
-    alert('홈 화면에 앱으로 추가하기\n\n' +
-      '• 아이폰(Safari): 아래 공유 버튼 → "홈 화면에 추가"\n' +
-      '• 안드로이드(Chrome): 오른쪽 위 ⋮ → "앱 설치" 또는 "홈 화면에 추가"\n' +
-      '• PC(Chrome/Edge): 주소창 오른쪽 설치 아이콘');
+    el('installGuide').innerHTML = installGuideHtml();
+    var ob = el('igOpen');
+    if (ob) ob.addEventListener('click', openExternal);
+    el('installModalBg').classList.add('open');
   });
-  // 아이폰 사파리는 설치 이벤트가 없어 버튼을 직접 띄운다
-  if (/iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone()) {
-    el('installBtn').style.display = '';
-  }
+  el('installClose').addEventListener('click', function () { el('installModalBg').classList.remove('open'); });
+  el('installModalBg').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget) ev.currentTarget.classList.remove('open'); });
+  syncInstallBtn();
   // 인터넷이 돌아오면 자동으로 다시 연결
   window.addEventListener('online', function () {
     if (state.mode === 'offline') { state.mode = null; state.serverErr = null; loadDay(true); }
