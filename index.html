@@ -456,6 +456,9 @@
   .ig-steps b { color: var(--navy-2); }
   .ig-note { font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0 4px; line-height: 1.55; }
   .ig-open { width: 100%; margin: 6px 0 4px; }
+  /* 반복 일정 표시 아이콘 — 글자 크기에 맞춰 */
+  .entry b svg.i, .recur-band span svg.i, .wk-band span svg.i { width: 1.05em; height: 1.05em; vertical-align: -.17em;
+    margin-right: 3px; stroke-width: 2.2; }
   .rep-toggle { padding: 7px 14px 7px 11px; font-size: 14px; }
   .rep-toggle b { font-weight: 700; color: var(--deep); }
   .rep-toggle:has(input:checked) { background: #FBF6E8; border-color: rgba(217,166,46,.6); }
@@ -1601,7 +1604,7 @@
           b.className = 'wk-band';
           b.style.top = top + 'px'; b.style.height = (bottom - top) + 'px';
           b.title = '매주 반복 — ' + r.title + ' ' + fmtMin(r.start_min) + '~' + fmtMin(r.end_min) + ' (누르면 수정)';
-          b.innerHTML = '<span>↻ ' + esc(r.title) + '</span>';
+          b.innerHTML = '<span>' + ico('repeat') + esc(r.title) + '</span>';
           b.addEventListener('click', function () { state.date = d; renderDate(); openRecurEdit(r); });
           col.appendChild(b);
         });
@@ -1629,7 +1632,7 @@
             div.style.right = 'calc(' + ((pl.of - 1 - pl.lane) * 100 / pl.of) + '% + 3px)';
           }
           var tag = n > 1 ? (n === state.members.length ? '전원' : n + '명') : '';
-          div.innerHTML = '<b>' + (e.recur ? '↻ ' : '') + esc(e.title) + '</b><span class="tm">' +
+          div.innerHTML = '<b>' + (e.recur ? ico('repeat') : '') + esc(e.title) + '</b><span class="tm">' +
             fmtMin(e.start_min) + '~' + fmtMin(e.end_min) + (tag ? ' · ' + tag : '') + '</span>';
           div.title = e.title + ' ' + fmtMin(e.start_min) + '~' + fmtMin(e.end_min) + (tag ? ' (' + tag + ')' : '') +
             (e.memo ? '\n' + e.memo : '') + '\n(누르면 수정)';
@@ -1885,7 +1888,7 @@
       div.style.width = (c2.offsetLeft + c2.offsetWidth - c1.offsetLeft) + 'px';
       div.style.top = (c1.offsetTop + top) + 'px';
       div.style.height = (bottom - top) + 'px';
-      div.innerHTML = '<span>\u21BB ' + esc(e.title) + ' \u00B7 ' + fmtMin(e.start_min) + '~' + fmtMin(e.end_min) + '</span>';
+      div.innerHTML = '<span>' + ico('repeat') + esc(e.title) + ' \u00B7 ' + fmtMin(e.start_min) + '~' + fmtMin(e.end_min) + '</span>';
       div.title = '\ub9e4\uc8fc \ubc18\ubcf5 \uc77c\uc815 \u2014 \ub204\ub974\uba74 \uc218\uc815\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4';
       div.addEventListener('click', function () { openRecurEdit(e); });
       layer.appendChild(div);
@@ -1933,7 +1936,7 @@
     div.style.borderColor = hexToRgba(color, .35);
     div.style.borderLeft = '4px solid ' + color;
     div.style.color = '#243B50';
-    div.innerHTML = '<div class="rz rz-top"></div><b>' + (e.recur ? '↻ ' : '') + esc(e.title) + '</b><span class="tm">' +
+    div.innerHTML = '<div class="rz rz-top"></div><b>' + (e.recur ? ico('repeat') : '') + esc(e.title) + '</b><span class="tm">' +
       fmtMin(e.start_min) + '~' + fmtMin(e.end_min) + '</span>' +
       (whoLabel ? '<span class="who">' + esc(whoLabel) + '</span>' : '') +
       '<div class="rz rz-bot"></div>';
